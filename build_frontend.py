@@ -12,6 +12,44 @@ assert 'globalThis.ACTOfflineReview=true;' in s
 s=s.replace('globalThis.ACTOfflineReview=true;',"globalThis.ACTOfflineReview=(location.protocol==='file:');",1)
 s=s.replace("'Proposed package: EUR 2,000 excluding VAT; scope subject to agreement.',", "'Pricing and scope are discussed before any commitment.',",1)
 s=s.replace('Sending uses Resend to deliver to the ACT operator’s inbox; this site does not save the message body. Short-lived hashed identifiers help prevent spam.', 'Messages are stored for up to 30 days to support a reply. Short-lived anti-spam identifiers are used. Do not include passwords or confidential project data. See Privacy below.',1)
+# Add scenario review to the existing result and saved-work views.
+def insert_once(anchor, replacement):
+    global s
+    if s.count(anchor) != 1:
+        raise ValueError(f'Update the scenario integration for {anchor!r}')
+    s = s.replace(anchor, replacement, 1)
+
+review = (ROOT / 'source' / 'scenario-review.js').read_text(encoding='utf-8')
+s = s.replace('</head>', """<style id="scenario-review">
+#case-review{line-height:1.5;overflow-wrap:anywhere}
+#case-review .case-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+#case-review .field{display:grid;gap:5px;min-width:0;margin:10px 0}
+#case-review :is(input,textarea,select){width:100%;min-width:0;max-width:100%;font-size:16px}
+#case-review .case-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-variant-numeric:tabular-nums}
+#case-review section{display:block;padding:12px 0;border-top:1px solid #8886}
+#case-review small{display:block;opacity:.82}
+#case-review .dialog-actions{display:flex;gap:8px;flex-wrap:wrap}
+#case-review .case-warning{border-inline-start:3px solid #ff8a3d;padding-left:10px}
+#case-review details{margin:14px 0}
+#case-review summary{cursor:pointer}
+#case-review + .r2-dialog-keys{display:none}
+</style></head>""", 1)
+insert_once("function workDetails(id){",
+            review + "\n" + "function workDetails(id){")
+insert_once("if(action==='work-details'){",
+            "if(action==='scenario-review'){scenarioReview(b.dataset.id);return;}\n if(action==='work-details'){")
+insert_once("<button data-do=\"work-details\" data-id=\"${esc(w.id)}\">Details</button>",
+            "${root.ACTApp.canReview?.(w)?'<button data-do=\"scenario-review\" data-id=\"'+esc(w.id)+'\">Compare scenarios</button>':''}<button data-do=\"work-details\" data-id=\"${esc(w.id)}\">Details</button>")
+insert_once("root.ACTApp={",
+            "root.ACTApp={canReview:w=>scenarioFields(w).length>0,")
+insert_once("<div class=\"result-actions\">${button('download-current',",
+            "<div class=\"result-actions\">${!dirty&&editing&&scenarioFields(M.record(editing)).length?button('scenario-review','Compare scenarios','quiet-button','data-id=\"'+h(editing)+'\"'):''}${button('download-current',")
+insert_once("Set the inputs, then calculate.",
+            "Calculate to save your inputs and results. Numeric functions also support scenario comparisons.")
+insert_once("<summary>Compare / find input</summary>",
+            "<summary>Explore a range / find an input</summary>")
+insert_once("['sweep','Compare']",
+            "['sweep','Range']")
 # Static policy links are only additions; do not rewrite calculator controls or mathematics.
 footer='<nav class="act-legal-links" aria-label="Site information"><a href="/privacy">Privacy</a><a href="/terms">Terms & engineering limitations</a></nav>'
 css='''<style id="act-production-legal">.act-legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:1.2rem;padding:16px 12px 24px;background:#071824;color:#c8d6df;font-size:13px}.act-legal-links a{color:inherit;text-underline-offset:3px}@media screen{.act-workspace .site-contact{display:flex!important;align-items:center;justify-content:flex-end;padding:9px 12px!important}.act-workspace .site-contact button{min-height:44px;color:#becfd6!important;font-size:14px}}@media(max-width:900px){.act-legal-links{padding-bottom:calc(24px + env(safe-area-inset-bottom))}}</style>'''
